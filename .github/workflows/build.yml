@@ -1,0 +1,86 @@
+
+name: Deploy Modal Chat
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      # Authentication
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      CHAT_API_KEY: ${{ secrets.CHAT_API_KEY }}
+
+      # Model
+      APP_NAME: ${{ vars.APP_NAME }}
+      MODEL_ID: ${{ vars.MODEL_ID }}
+
+      # Hardware
+      CPU: ${{ vars.CPU }}
+      RAM: ${{ vars.RAM }}
+      GPU: ${{ vars.GPU }}
+      TORCH_THREADS: ${{ vars.TORCH_THREADS }}
+
+      # Runtime
+      SCALEDOWN_SECONDS: ${{ vars.SCALEDOWN_SECONDS }}
+      TIMEOUT_SECONDS: ${{ vars.TIMEOUT_SECONDS }}
+
+      # API
+      MAX_TOKENS_LIMIT: ${{ vars.MAX_TOKENS_LIMIT }}
+      ALLOW_PUBLIC: ${{ vars.ALLOW_PUBLIC }}
+      CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate configuration
+        run: |
+          python - <<'PY'
+          import os
+
+          def missing(name):
+              return os.getenv(name, "").strip().lower() in (
+                  "", "null", "none"
+              )
+
+          required = [
+              "MODAL_TOKEN_ID",
+              "MODAL_TOKEN_SECRET",
+              "APP_NAME",
+              "MODEL_ID"
+          ]
+
+          for name in required:
+              if missing(name):
+                  raise SystemExit(f"{name} is required.")
+
+          public = os.getenv(
+              "ALLOW_PUBLIC", ""
+          ).strip().lower() == "true"
+
+          if not public and missing("CHAT_API_KEY"):
+              raise SystemExit("CHAT_API_KEY is required.")
+
+          print("Configuration validated.")
+          PY
+
+      - name: Deploy to Modal
+        run: |
+          modal deploy server.py
