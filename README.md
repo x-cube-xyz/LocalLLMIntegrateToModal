@@ -14,11 +14,12 @@ CPU/GPU 지원 LLM 추론 서버입니다.
 - 추론 토큰 예산 제어
 - 최대 출력 토큰 설정
 - 추론 내용 및 응답 분리
+- 선택형 Brave 웹 검색 및 출처 반환
 - 토큰 사용량 및 생성 시간 반환
 - Modal Volume 기반 모델 캐싱
 - API Key 인증
 - CORS 설정
-- GitHub Actions 자동화 배포
+- GitHub Actions 수동 배포
 - Windows BAT 기반 수동 배포
 
 ## 프로젝트 구조
@@ -27,7 +28,7 @@ CPU/GPU 지원 LLM 추론 서버입니다.
 .
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml
+│       └── build.yml
 ├── server.py
 ├── deploy.bat
 ├── deploy_local.py
@@ -71,7 +72,8 @@ https://modal.com/settings
 | --- | --- | --- |
 | MODAL_TOKEN_ID | Modal API Token ID | O |
 | MODAL_TOKEN_SECRET | Modal API Token Secret | O |
-| CHAT_API_KEY | 채팅 API 인증 키 | 조건부 |
+| CHAT_API_KEY | 채팅 API 인증 키 | 조건부 (웹 검색 시 필수) |
+| BRAVE_SEARCH_API_KEY | Brave 웹 검색 API 키 | 웹 검색 시에만 |
 
 `ALLOW_PUBLIC`이 `true`가 아닌 경우
 `CHAT_API_KEY`를 반드시 설정해야 합니다.
@@ -248,7 +250,9 @@ curl "YOUR_API_URL/health" \
 | --- | --- | --- | --- |
 | messages | array | 필수 | 대화 메시지 |
 | max_tokens | integer | 2048 | 최대 생성 토큰 |
-| thinking_budget | integer / null | 512 | 최대 추론 토큰 |
+| thinking_budget | integer / null | 기존 모델에서 최대 512 | 최대 추론 토큰. 생략 시 생성 상한에 맞추어 조정 |
+| reasoning_effort | string / null | Qwen4 지원 모델에서 high | `off`, `low`, `high`, `xhigh` |
+| web_search | boolean | false | Brave 웹 검색 사용 여부 |
 
 지원되는 메시지 역할은 다음과 같습니다.
 
@@ -269,6 +273,14 @@ curl "YOUR_API_URL/health" \
 
 추론 기능은 모델의 Chat Template 및
 특수 토큰 지원 여부에 따라 달라질 수 있습니다.
+
+`Qwen/Qwen4-35B-A3B`에서는 [공식 추론 단계](https://huggingface.co/Qwen/Qwen4-35B-A3B#thinking-control)를 `reasoning_effort`로 그대로 전달합니다. `thinking_budget`과 동시에 입력하지 마십시오. `thinking_budget: 0` 또는 `reasoning_effort: "off"`이면 응답의 `thinking`은 빈 문자열입니다. 지원 기능은 `GET /`의 `reasoning_efforts` 및 `web_search`에서 확인할 수 있습니다.
+
+#### 선택형 웹 검색
+
+`BRAVE_SEARCH_API_KEY`와 `CHAT_API_KEY`를 설정한 뒤 재배포하십시오. `web_search: true`를 명시한 요청만 검색합니다. 공개 채팅 서버에서도 웹 검색 요청에는 `Authorization: Bearer <CHAT_API_KEY>`가 필요합니다. 추론 끄기와 웹 검색은 함께 사용할 수 있습니다.
+
+검색을 요청하면 마지막 사용자 메시지 앞부분(최대 600자·75단어)만 [Brave Search API](https://api-dashboard.search.brave.com/documentation/services/web-search)에 검색어로 전달됩니다. 이전 대화는 검색어에 포함되지 않습니다. 응답에 `web_search_used: true`와 `sources`(제목과 링크)가 추가됩니다. 검색 결과의 요약을 사용하며 링크를 자동으로 열지는 않습니다. 검색할 메시지에 비밀번호 등 민감 정보를 포함하지 마십시오.
 
 #### Response
 
@@ -474,6 +486,15 @@ API Key가 설정되지 않은 경우 발생할 수 있습니다.
 - 모델 공개 여부 및 접근 권한
 - Transformers 호환성
 - 시스템 및 GPU 메모리
+
+## 테스트
+
+```bash
+python -m pip install fastapi httpx
+python tests/test_server.py
+```
+
+테스트는 Modal 및 Brave를 모의 처리하며 계정이나 GPU가 필요하지 않습니다.
 
 ## Contributing
 

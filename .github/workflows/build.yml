@@ -16,6 +16,7 @@ jobs:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       CHAT_API_KEY: ${{ secrets.CHAT_API_KEY }}
+      BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
 
       # Model
       APP_NAME: ${{ vars.APP_NAME }}
@@ -77,6 +78,9 @@ jobs:
 
           if not public and missing("CHAT_API_KEY"):
               raise SystemExit("CHAT_API_KEY is required.")
+
+          if not missing("BRAVE_SEARCH_API_KEY") and missing("CHAT_API_KEY"):
+              raise SystemExit("CHAT_API_KEY is required for web search.")
 
           print("Configuration validated.")
           PY

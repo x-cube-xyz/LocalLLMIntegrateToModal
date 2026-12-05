@@ -186,6 +186,14 @@ config["CHAT_API_KEY"] = ask(
     secret=True
 )
 
+config["BRAVE_SEARCH_API_KEY"] = ask(
+    "BRAVE_SEARCH_API_KEY (웹 검색 사용 시에만)",
+    secret=True
+)
+
+if config["BRAVE_SEARCH_API_KEY"] and not config["CHAT_API_KEY"]:
+    raise SystemExit("웹 검색을 사용하려면 CHAT_API_KEY도 설정해야 합니다.")
+
 config["CORS_ORIGINS"] = ask(
     "CORS_ORIGINS"
 )
@@ -203,7 +211,8 @@ print()
 secret_keys = {
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
-    "CHAT_API_KEY"
+    "CHAT_API_KEY",
+    "BRAVE_SEARCH_API_KEY"
 }
 
 for key, value in config.items():
